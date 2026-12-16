@@ -9,7 +9,9 @@ use App\Models\RecoveryRequest;
 
 class AdminController extends Controller
 {
+    // =====================================
     // DANH SÁCH TẤT CẢ BÀI ĐĂNG
+    // =====================================
     public function index()
     {
         $posts = LostFoundPost::with(['user', 'category'])
@@ -19,13 +21,18 @@ class AdminController extends Controller
         return view('admin.posts.index', compact('posts'));
     }
 
+    // =====================================
     // DUYỆT BÀI ĐĂNG
+    // =====================================
     public function approve($id)
     {
         $post = LostFoundPost::findOrFail($id);
 
         if ($post->status !== 'pending') {
-            return back()->with('error', 'Bài đăng này đã được xử lý!');
+            return back()->with(
+                'error',
+                'Bài đăng này đã được xử lý!'
+            );
         }
 
         $post->update([
@@ -37,13 +44,18 @@ class AdminController extends Controller
             ->with('success', 'Đã duyệt bài đăng thành công!');
     }
 
+    // =====================================
     // TỪ CHỐI BÀI ĐĂNG
+    // =====================================
     public function reject($id)
     {
         $post = LostFoundPost::findOrFail($id);
 
         if ($post->status !== 'pending') {
-            return back()->with('error', 'Bài đăng này đã được xử lý!');
+            return back()->with(
+                'error',
+                'Bài đăng này đã được xử lý!'
+            );
         }
 
         $post->update([
@@ -55,8 +67,10 @@ class AdminController extends Controller
             ->with('success', 'Đã từ chối bài đăng!');
     }
 
+    // =====================================
     // XÓA BÀI ĐĂNG
-    // CHỈ TÀI KHOẢN admin@gmail.com ĐƯỢC XÓA
+    // CHỈ ADMIN ĐƯỢC XÓA
+    // =====================================
     public function destroy($id)
     {
         abort_unless(
@@ -70,7 +84,7 @@ class AdminController extends Controller
 
             $post = LostFoundPost::findOrFail($id);
 
-            // Xóa các yêu cầu nhận lại đồ liên quan
+            // Xóa các yêu cầu liên quan
             RecoveryRequest::where(
                 'lost_found_post_id',
                 $post->id
@@ -85,17 +99,27 @@ class AdminController extends Controller
             ->with('success', 'Đã xóa bài đăng thành công!');
     }
 
-    // DANH SÁCH YÊU CẦU NHẬN LẠI ĐỒ
+    // =====================================
+    // DANH SÁCH YÊU CẦU NHẬN LẠI / TRẢ ĐỒ
+    // =====================================
     public function recoveryRequests()
     {
-        $requests = RecoveryRequest::with(['post', 'user'])
+        $requests = RecoveryRequest::with([
+                'post',
+                'user'
+            ])
             ->latest()
             ->paginate(10);
 
-        return view('admin.recovery.index', compact('requests'));
+        return view(
+            'admin.recovery.index',
+            compact('requests')
+        );
     }
 
-    // CHI TIẾT YÊU CẦU NHẬN LẠI ĐỒ
+    // =====================================
+    // CHI TIẾT YÊU CẦU
+    // =====================================
     public function showRecoveryRequest($id)
     {
         $recoveryRequest = RecoveryRequest::with([
@@ -110,7 +134,9 @@ class AdminController extends Controller
         );
     }
 
+    // =====================================
     // DUYỆT YÊU CẦU NHẬN LẠI / TRẢ ĐỒ
+    // =====================================
     public function approveRecoveryRequest(Request $request, $id)
     {
         $validated = $request->validate([
@@ -123,44 +149,58 @@ class AdminController extends Controller
                 ->lockForUpdate()
                 ->firstOrFail();
 
+            // Kiểm tra yêu cầu đã xử lý chưa
             if ($recovery->status !== 'pending') {
                 abort(403, 'Yêu cầu này đã được xử lý.');
             }
 
+            // Lấy bài đăng liên quan
             $post = LostFoundPost::whereKey(
                 $recovery->lost_found_post_id
-            )->lockForUpdate()->firstOrFail();
+            )
+                ->lockForUpdate()
+                ->firstOrFail();
 
+            // Kiểm tra trạng thái bài đăng
+            if ($post->status !== 'approved') {
+                abort(
+                    403,
+                    'Bài đăng này không còn ở trạng thái được duyệt.'
+                );
+            }
+
+            // Kiểm tra loại yêu cầu
             if ($recovery->request_type === 'return') {
 
-                if (
-                    $post->status !== 'approved' ||
-                    $post->type !== 'lost'
-                ) {
+                // Người nhặt được muốn trả đồ
+                if ($post->type !== 'lost') {
                     abort(
                         403,
-                        'Bài đăng tìm đồ mất không còn đủ điều kiện xử lý.'
+                        'Loại bài đăng không phù hợp với yêu cầu trả đồ.'
+                    );
+                }
+
+            } elseif ($recovery->request_type === 'claim') {
+
+                // Người mất đồ muốn nhận lại
+                if ($post->type !== 'found') {
+                    abort(
+                        403,
+                        'Loại bài đăng không phù hợp với yêu cầu nhận lại đồ.'
                     );
                 }
 
             } else {
-
-                if (
-                    $post->status !== 'approved' ||
-                    $post->type !== 'found'
-                ) {
-                    abort(
-                        403,
-                        'Bài đăng tìm thấy đồ không còn đủ điều kiện xử lý.'
-                    );
-                }
+                abort(403, 'Loại yêu cầu không hợp lệ.');
             }
 
+            // Duyệt yêu cầu
             $recovery->update([
                 'status' => 'approved',
                 'admin_note' => $validated['admin_note'] ?? null
             ]);
 
+            // Đánh dấu bài đăng đã giải quyết
             $post->update([
                 'status' => 'resolved'
             ]);
@@ -171,26 +211,32 @@ class AdminController extends Controller
             ->with('success', 'Đã duyệt yêu cầu thành công!');
     }
 
+    // =====================================
     // TỪ CHỐI YÊU CẦU NHẬN LẠI / TRẢ ĐỒ
+    // =====================================
     public function rejectRecoveryRequest(Request $request, $id)
     {
         $validated = $request->validate([
             'admin_note' => 'required|string|max:2000'
         ]);
 
-        $recovery = RecoveryRequest::findOrFail($id);
+        DB::transaction(function () use ($id, $validated) {
 
-        if ($recovery->status !== 'pending') {
-            return back()->with(
-                'error',
-                'Yêu cầu này đã được xử lý.'
-            );
-        }
+            $recovery = RecoveryRequest::whereKey($id)
+                ->lockForUpdate()
+                ->firstOrFail();
 
-        $recovery->update([
-            'status' => 'rejected',
-            'admin_note' => $validated['admin_note']
-        ]);
+            // Kiểm tra yêu cầu đã xử lý chưa
+            if ($recovery->status !== 'pending') {
+                abort(403, 'Yêu cầu này đã được xử lý.');
+            }
+
+            // Từ chối yêu cầu
+            $recovery->update([
+                'status' => 'rejected',
+                'admin_note' => $validated['admin_note']
+            ]);
+        });
 
         return redirect()
             ->route('admin.recovery-requests.index')

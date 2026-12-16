@@ -14,15 +14,17 @@ class RecoveryRequest extends Model
         // Thông tin người bị mất
         'lost_at',
         'lost_location',
-        'identifying_details',
 
         // Thông tin người nhặt được
         'found_at',
         'found_location',
 
-        // Thông tin chung
+        // Thông tin nhận dạng và liên hệ
+        'identifying_details',
         'description',
         'phone',
+
+        // Trạng thái xử lý
         'status',
         'admin_note',
     ];
