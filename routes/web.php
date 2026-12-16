@@ -7,10 +7,11 @@ use App\Http\Controllers\AdminController;
 use App\Http\Controllers\RecoveryRequestController;
 
 // =====================================
-// TRANG CHỦ - TVU THẤT LẠC
+// TRANG CHỦ
 // =====================================
-Route::get('/', [PostController::class, 'index'])
-    ->name('home');
+Route::get('/', function () {
+    return view('welcome');
+});
 
 // =====================================
 // ĐĂNG KÝ
@@ -64,7 +65,7 @@ Route::middleware('auth')->group(function () {
         [RecoveryRequestController::class, 'store']
     )->name('recovery.store');
 
-    // BÁO ĐÃ NHẶT ĐƯỢC ĐỒ - TRẢ ĐỒ
+    // BÁO ĐÃ TÌM THẤY ĐỒ - TRẢ ĐỒ
     Route::get(
         '/posts/{post}/return',
         [RecoveryRequestController::class, 'returnCreate']
@@ -135,6 +136,7 @@ Route::middleware(['auth', 'admin'])
 
 // =====================================
 // CHI TIẾT BÀI ĐĂNG
+// PHẢI ĐẶT SAU /posts/create
 // =====================================
 Route::get('/posts/{post}', [PostController::class, 'show'])
     ->whereNumber('post')
